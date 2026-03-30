@@ -1,1 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Planner App</title>
 
+<style>
+body {
+    font-family: Arial;
+    background: #0f172a;
+    color: white;
+    padding: 20px;
+}
+
+button {
+    padding: 10px 15px;
+    margin-right: 10px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    background: #2563eb;
+    color: white;
+}
+
+table {
+    width: 100%;
+    margin-top: 20px;
+    border-collapse: collapse;
+    background: #1e293b;
+}
+
+th, td {
+    padding: 10px;
+    border: 1px solid #334155;
+    text-align: center;
+}
+
+input {
+    width: 90%;
+    padding: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🔥 Planner</h2>
+
+<button onclick="addTable()">➕ Add Table</button>
+<button onclick="modifyColumns()">⚙️ Modify Columns</button>
+
+<div id="app"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
+import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
+
+// ✅ YOUR CONFIG (READY)
+const firebaseConfig = {
+  apiKey: "AIzaSyDlaRgOg667LgbB9TxEKHBbm8Sa0PaUFNs",
+  authDomain: "project1-79146.firebaseapp.com",
+  projectId: "project1-79146",
+  storageBucket: "project1-79146.firebasestorage.app",
+  messagingSenderId: "555149639827",
+  appId: "1:555149639827:web:ead2abce7b8d9772030d66"
+};
+
+const appFirebase = initializeApp(firebaseConfig);
+const db = getFirestore(appFirebase);
+
+// 🔥 APP STATE
+let state = {
+    columns: ["Day", "Task", "Time", "Check", "Observation"],
+    tables: []
+};
+
+// 🔄 LOAD DATA
+async function loadData() {
+    const ref = doc(db, "planner", "main");
+    const snap = await getDoc(ref);
+
+    if (snap.exists()) {
+        state = snap.data();
+    } else {
+        state.tables = [createEmptyTable()];
+        await saveData();
+    }
+
+    render();
+}
+
+// 💾 SAVE DATA
+async function saveData() {
+    await setDoc(doc(db, "planner", "main"), state);
+}
+
+// 🧱 CREATE TABLE
+function createEmptyTable() {
+    let rows = [];
+    for (let i = 0; i < 3; i++) {
+        let row = {};
+        state.columns.forEach(col => row[col] = "");
+        rows.push(row);
+    }
+    return rows;
+}
+
+// ➕ ADD TABLE
+window.addTable = function () {
+    state.tables.push(createEmptyTable());
+    saveData();
+    render();
+}
+
+// ⚙️ MODIFY COLUMNS
+window.modifyColumns = function () {
+    let cols = prompt("Enter columns separated by comma:", state.columns.join(","));
+    if (!cols) return;
+
+    state.columns = cols.split(",").map(c => c.trim());
+
+    state.tables = state.tables.map(table =>
+        table.map(row => {
+            let newRow = {};
+            state.columns.forEach(col => newRow[col] = row[col] || "");
+            return newRow;
+        })
+    );
+
+    saveData();
+    render();
+}
+
+// 🎨 RENDER
+function render() {
+    const appDiv = document.getElementById("app");
+    appDiv.innerHTML = "";
+
+    state.tables.forEach((table, tIndex) => {
+        let tableEl = document.createElement("table");
+
+        let header = "<tr>";
+        state.columns.forEach(col => header += `<th>${col}</th>`);
+        header += "</tr>";
+
+        let rows = table.map((row, rIndex) => {
+            let rowHTML = "<tr>";
+            state.columns.forEach(col => {
+                if (col.toLowerCase() === "check") {
+                    rowHTML += `<td><input type="checkbox"
+                        ${row[col] ? "checked" : ""}
+                        onchange="updateCell(${tIndex},${rIndex},'${col}',this.checked)"></td>`;
+                } else {
+                    rowHTML += `<td><input value="${row[col]}"
+                        oninput="updateCell(${tIndex},${rIndex},'${col}',this.value)"></td>`;
+                }
+            });
+            rowHTML += "</tr>";
+            return rowHTML;
+        }).join("");
+
+        tableEl.innerHTML = header + rows;
+        appDiv.appendChild(tableEl);
+    });
+}
+
+// ✏️ UPDATE CELL
+window.updateCell = function (t, r, col, value) {
+    state.tables[t][r][col] = value;
+    saveData();
+}
+
+// 🚀 INIT
+loadData();
+</script>
+
+</body>
+</html>
